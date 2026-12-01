@@ -1,5 +1,8 @@
 # Direct runtime dependencies. Top-level versions used in the original pilot.
 # Transitive dependencies are not hash-locked; review pip freeze/pip audit before release.
+# Use wheels for all packages except http-ece (a pywebpush dependency published as sdist).
+--only-binary=:all:
+--no-binary=http-ece
 slixmpp==1.17.0
 pywebpush==2.5.0
 # Also imported directly by the gateway; resolved with pywebpush requirements.
