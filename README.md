@@ -7,7 +7,7 @@ Manage native invitations, registered accounts, online sessions, MUC rooms and i
 The panel is independent of the optional [LibreSpan Push Gateway](push-gateway/README.md), based on version 0.1.0-rc.2 with the `http-ece` packaging fix. Run either component separately, attach Push monitoring to a running server, or use the modular setup wizard to deploy a new server.
 
 > [!WARNING]
-> **Pre-release / integration candidate.** The modular stack is developed on `feature/modular-server-stack`. Manual Push monitoring integration has been verified on an existing Ubuntu 20.04 / ejabberd 26.09 server. The automated monitoring mode, fresh VPS deployment and full Android end-to-end testing still require live validation. Not yet recommended for production-critical installations. Review and pin a trusted revision before running any installer as root. The gateway license is pending confirmation.
+> **Pre-release / integration candidate.** The modular stack is now integrated into the `main` branch. Manual Push monitoring integration has been verified on an existing Ubuntu 20.04 / ejabberd 26.09 server. The automated monitoring mode, fresh VPS deployment and full Android end-to-end testing still require live validation. Not yet recommended for production-critical installations. Review and pin a trusted revision before running any installer as root. The gateway license is pending confirmation.
 
 [Server setup (EN)](docs/SERVER-STACK.md) · [Развёртывание сервера (RU)](docs/SERVER-STACK.ru.md) · [Push Gateway](push-gateway/README.md) · [Security](SECURITY.md)
 
@@ -21,10 +21,10 @@ The panel is independent of the optional [LibreSpan Push Gateway](push-gateway/R
 | Deploy a new ejabberd server with optional components | `setup.sh --ejabberd new` (clean host only) |
 | Install only the gateway manually | [Gateway installation guide](push-gateway/docs/INSTALL-EN.md) |
 
-Use the integration branch for evaluation. Review and pin a trusted commit before applying changes:
+Use the `main` branch for current evaluation. For repeatable deployments, review and pin a trusted commit or signed release tag before applying changes:
 
 ```bash
-git clone --branch feature/modular-server-stack https://github.com/rockcutto/xmpp-admin.git
+git clone --branch main https://github.com/rockcutto/xmpp-admin.git
 cd xmpp-admin
 ```
 

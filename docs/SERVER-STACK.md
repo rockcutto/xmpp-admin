@@ -12,7 +12,7 @@
 Recommended host: Ubuntu 24.04 LTS, amd64 or arm64, systemd; Python 3.12+ for Push and Go 1.22+ for the panel. Install `git`, `curl`, `openssl`, `ca-certificates`, `iproute2` first. Use a trusted, reviewed Git checkout; pin a commit or release tag for deployment.
 
 ```bash
-git clone --branch feature/modular-server-stack https://github.com/rockcutto/xmpp-admin.git
+git clone --branch main https://github.com/rockcutto/xmpp-admin.git
 cd xmpp-admin
 sudo bash setup.sh
 # Russian wizard: sudo bash setup.sh --lang ru

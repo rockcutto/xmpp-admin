@@ -17,10 +17,10 @@ Replace `example.org` with your XMPP account domain and `push.example.org` with 
 
 ## 2. Install and initialize fresh state
 
-Clone the published release tag as an ordinary user (the proposed URL and tag must first be published by the maintainer). Review the source and verify the tag/commit against the maintainer's release announcement before using sudo. Do not pipe a downloaded script to a root shell.
+For current integration testing, clone the repository's `main` branch as an ordinary user. For repeatable deployment, use a maintainer-published signed release tag or pin an immutable reviewed commit. Review the source and verify the full commit hash before using sudo. Do not pipe a downloaded script to a root shell.
 
 ```sh
-git clone --branch feature/modular-server-stack https://github.com/rockcutto/xmpp-admin.git
+git clone --branch main https://github.com/rockcutto/xmpp-admin.git
 cd xmpp-admin/push-gateway
 sh install.sh --verify-only
 # Review install.sh and docs/INSTALL-EN.md before using sudo.
