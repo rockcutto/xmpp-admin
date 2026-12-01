@@ -2,7 +2,7 @@
 
 [Русская инструкция](SERVER-STACK.ru.md)
 
-> Integration candidate, not production-ready. The bundled LibreSpan Push Gateway is RC.2; its deployable bytes are unchanged. A fresh live ejabberd deployment and Android end-to-end test are still required. Confirm the gateway license before a stable public release.
+> Integration candidate, not production-ready. The bundled LibreSpan Push Gateway is based on RC.2 with the http-ece packaging fix. A fresh live ejabberd deployment and Android end-to-end test are still required. Confirm the gateway license before a stable public release.
 
 ## Choose your installation
 
@@ -26,6 +26,21 @@ sudo bash setup.sh --ejabberd existing --domain example.org --admin --push --app
 ```
 
 Remove `--admin` or `--push` to select just one component. For a nonstandard local server provide `--ctl`, `--config`, and optionally `--api`. Do not embed credentials in URLs. For existing hosts, the administrator must merge the provided fragments and configure the API account according to the [panel README](../README.md), then validate/reload ejabberd. The gateway is installed but not started until the XEP-0114 listener is configured. See [gateway installation](../push-gateway/docs/INSTALL-EN.md). If the original ejabberd config is not accessible to the panel, set explicit domain/API configuration or provide a reviewed sanitized copy; do not grant access to private keys. Legacy group memberships are reported and must be reviewed manually before adding secrets.
+
+## Attach monitoring to existing running services
+
+Use this standalone mode when XMPP Admin and LibreSpan Push Gateway are already installed natively and running. It is based on the live Neo integration. The automated path itself must still be tested on a systemd host.
+
+```bash
+bash setup.sh --push-status --plan
+sudo bash setup.sh --push-status --apply
+```
+
+The Russian/English wizard also offers mode 3. No domain, ejabberdctl, fresh gateway installation, APT or Python package installation is needed. The existing gateway must have the supported database schema, environment and public VAPID key at the standard paths. The mode uses system Python 3 (including Ubuntu 20.04's Python 3.8) and Go 1.22+ already installed. It requires the standard native panel binary and service identities, a locally reachable HTTP listener and passing existing `healthz`/`readyz` probes. Nonstandard installations or incompatible databases are refused rather than modified. Use only a trusted reviewed checkout; do not run another installer concurrently.
+
+The mode checks the running services and reads the database under the gateway UID before any deployment. It builds/tests the panel with bounded Go parallelism, adds only the status group and missing exporter files, verifies a fresh status snapshot as the panel user, and enables the timer. Existing exporter files must match the reviewed sources; custom files are not overwritten. It preserves configuration, database, keys and API credentials. It keeps a root-only binary backup in `/var/backups/xmpp-admin.*`, atomically replaces the executable, restarts only XMPP Admin and verifies its health, readiness and loaded group. If those checks fail, it restores the old binary and checks readiness again. The additive exporter files/group/timer may remain after rollback. Repeating the command with the same binary and loaded group does not restart the panel. The rollback covers ordinary failures and interruption handled by the process, not power loss or forced termination.
+
+After `PUSH STATUS UPDATE OK`, open Health and Rooms in the authenticated panel and verify the live values. The probes verify service readiness, not browser rendering or device delivery. `bash setup.sh --doctor` includes the status timer. The operation does not edit/restart ejabberd or Push Gateway with the standard units.
 
 ## New host
 
@@ -70,4 +85,4 @@ python3 -m unittest discover -s tests/stack -v  # PyYAML needed
 go test ./...
 ```
 
-The root `install.sh` continues to install only the existing Go panel. The independent gateway installer is `push-gateway/install.sh`. These components can run separately and do not depend on the web panel at runtime. Coturn and automated safe component upgrades are deferred.
+The root `install.sh` continues to install only the existing Go panel. The independent gateway installer is `push-gateway/install.sh`. These components can run separately and do not depend on the web panel at runtime. Coturn and general component upgrades are deferred; the standalone monitoring mode only upgrades the panel binary.

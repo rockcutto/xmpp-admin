@@ -12,6 +12,8 @@ import sys
 import tempfile
 import time
 
+import push_status_setup
+
 ROOT = Path(__file__).resolve().parents[1]
 RELEASE = '26.09'
 DEBS = {
@@ -168,7 +170,7 @@ def status(service):
 
 
 def doctor():
-    for service in ('ejabberd.service', 'xmpp-admin.service', 'librespan-push.service'):
+    for service in ('ejabberd.service', 'xmpp-admin.service', 'librespan-push.service', 'librespan-push-status.timer'):
         print(f'{service:30} {status(service)}')
     for name, path in [('Admin config', ADMIN_ENV), ('Push config', PUSH_ENV)]:
         print(f'{name:30} {"present" if path.is_file() else "missing / inaccessible"}')
@@ -190,6 +192,7 @@ def parse_args(argv):
     parser.add_argument('--domain')
     parser.add_argument('--admin', action='store_true', help='install XMPP Admin web panel')
     parser.add_argument('--push', action='store_true', help='install LibreSpan Push Gateway')
+    parser.add_argument('--push-status', action='store_true', help='attach monitoring to existing running panel and gateway; standalone mode')
     parser.add_argument('--push-jid', help='default: push.<domain>')
     parser.add_argument('--public', action='store_true', help='new: public IPv4 C2S/HTTPS (requires trusted certificate)')
     parser.add_argument('--firewall-ready', action='store_true', help='new apply: confirm inbound access is blocked until bootstrap finishes')
@@ -215,8 +218,12 @@ def wizard(a):
     print('\nXMPP Admin — ' + ('мастер установки' if ru else 'setup wizard'))
     print('1. ' + ('Существующий ejabberd (без изменения конфигурации)' if ru else 'Existing ejabberd (configuration unchanged)'))
     print('2. ' + ('Новый ejabberd 26.09 (чистый сервер)' if ru else 'New ejabberd 26.09 (clean host)'))
+    print('3. ' + ('Подключить статистику к работающей панели и Push Gateway' if ru else 'Attach monitoring to a running panel and Push Gateway'))
     choice = input('Режим [1]: ' if ru else 'Mode [1]: ').strip() or '1'
-    need(choice in ('1', '2'), 'Choose 1 or 2')
+    need(choice in ('1', '2', '3'), 'Choose 1, 2 or 3')
+    if choice == '3':
+        a.push_status = True
+        return a
     a.ejabberd = 'existing' if choice == '1' else 'new'
     a.domain = input('Домен XMPP: ' if ru else 'XMPP domain: ').strip()
     a.admin = ask('Установить веб-панель XMPP Admin?' if ru else 'Install XMPP Admin web panel?', True)
@@ -232,6 +239,11 @@ def wizard(a):
 
 
 def validate(a):
+    if a.push_status:
+        need(not any((a.ejabberd, a.domain, a.admin, a.push, a.push_jid, a.public,
+                      a.firewall_ready, a.federation, a.cert, a.key, a.config, a.ctl, a.api, a.doctor)),
+             '--push-status is standalone; use only --lang and --plan/--apply')
+        return
     need(a.ejabberd in ('new', 'existing') and valid_domain(a.domain), 'Specify --ejabberd and a lowercase DNS --domain')
     need(a.ejabberd == 'new' or a.admin or a.push, 'Existing server: select --admin and/or --push')
     a.push_jid = a.push_jid or 'push.' + a.domain
@@ -258,6 +270,9 @@ def validate(a):
 def show_plan(a):
     ru = a.lang == 'ru'
     print('\n' + ('План установки (сначала проверка, затем явное применение)' if ru else 'Installation plan (review before applying)'))
+    if a.push_status:
+        print('  ' + ('Подключение мониторинга к существующим службам. Проверка схемы без записи, сборка панели, резервная копия и откат. ejabberd, Push Gateway, настройки и ключи не меняются; перезапускается только панель при необходимости.' if ru else 'Attach monitoring to existing running services. Read-only compatibility check, panel build, backup and rollback. No gateway/ejabberd/config/key changes; only the panel may restart.'))
+        return
     print(f'  XMPP: {a.domain}')
     print('  ejabberd: ' + (('существующий, без изменений' if ru else 'existing, no changes') if a.ejabberd == 'existing' else f'{RELEASE}, ' + ('public IPv4' if a.public else 'loopback test')))
     print(f'  XMPP Admin: {"YES" if a.admin else "NO"}')
@@ -507,10 +522,10 @@ def existing_host(a):
 
 def main(argv=None):
     a = parse_args(argv)
-    if a.doctor:
+    if a.doctor and not a.push_status:
         doctor()
         return 0
-    interactive = not a.ejabberd and not a.plan and not a.apply and sys.stdin.isatty()
+    interactive = not a.ejabberd and not a.push_status and not a.plan and not a.apply and sys.stdin.isatty()
     try:
         if interactive:
             wizard(a)
@@ -521,6 +536,9 @@ def main(argv=None):
         if not a.apply:
             print('Plan only; no changes. Use --apply to execute.')
             return 0
+        if a.push_status:
+            push_status_setup.apply(ROOT)
+            return 0
         preflight(a)
         if a.ejabberd == 'new':
             new_host(a)
@@ -528,12 +546,12 @@ def main(argv=None):
             existing_host(a)
         print('\nRun: bash setup.sh --doctor; follow docs/SERVER-STACK.md or docs/SERVER-STACK.ru.md.')
         return 0
-    except (SetupError, EOFError, KeyboardInterrupt) as exc:
+    except (SetupError, push_status_setup.MonitorError, EOFError, KeyboardInterrupt) as exc:
         print('Setup stopped: ' + (str(exc) or 'cancelled'), file=sys.stderr)
     except subprocess.CalledProcessError as exc:
         # Never print exception.cmd/stderr: it can contain XMPP passwords.
         print(f'Setup stopped: command failed (exit {exc.returncode}). Inspect local service logs privately; no automatic destructive cleanup.', file=sys.stderr)
-    except (OSError, subprocess.TimeoutExpired):
+    except (OSError, ValueError, subprocess.TimeoutExpired):
         print('Setup stopped: local operation failed or timed out. Inspect the host privately; do not rerun new mode over partial state.', file=sys.stderr)
     return 1
 
