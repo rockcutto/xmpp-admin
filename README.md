@@ -1,21 +1,74 @@
 # XMPP Admin
 
-> **Modular server stack — integration candidate.** Use the new setup wizard to install XMPP Admin, LibreSpan Push Gateway RC.2, or a fresh pinned ejabberd 26.09 on a clean host. Existing ejabberd is never rewritten by this mode.
->
-> `sudo bash setup.sh --lang ru` (Russian wizard) or `sudo bash setup.sh` (English). Preview without root: `bash setup.sh --ejabberd existing --domain example.org --admin --push --plan`.
->
-> [Server setup (EN)](docs/SERVER-STACK.md) · [Развёртывание сервера (RU)](docs/SERVER-STACK.ru.md) · [Push Gateway](push-gateway/README.md). The legacy `install.sh` remains the panel-only installer. Live validation on a clean VPS and gateway license confirmation are required before a stable release.
+Self-hosted administration and optional server setup for **ejabberd**.
 
-A small, neutral, self-hosted administration panel for **ejabberd**.
+Manage native invitations, registered accounts, online sessions, MUC rooms and infrastructure health from a lightweight English/Russian web interface. ejabberd remains the authority for accounts, invitations and server policy; XMPP Admin does not maintain a separate invitation database.
 
-The current pre-release provides native invitation management plus read-only operational views for registered users, active sessions, online MUC rooms and infrastructure health. XMPP Admin does not create a second invitation database: ejabberd remains the authority for invite tokens, validity, limits, reserved usernames, registration and inviter/invitee state.
-
-The UI is product-neutral, has English and Russian locales, and uses a self-contained Material 3-inspired light/dark interface.
+The panel is independent of the optional [LibreSpan Push Gateway](push-gateway/README.md), based on version 0.1.0-rc.2 with the `http-ece` packaging fix. Run either component separately, attach Push monitoring to a running server, or use the modular setup wizard to deploy a new server.
 
 > [!WARNING]
-> **Pre-release software**
->
-> XMPP Admin is under active development and is not yet intended for production-critical environments. APIs, configuration, security assumptions and deployment instructions may still change before the first stable release. Review the configuration carefully and use a dedicated least-privileged ejabberd API account.
+> **Pre-release / integration candidate.** The modular stack is developed on `feature/modular-server-stack`. Manual Push monitoring integration has been verified on an existing Ubuntu 20.04 / ejabberd 26.09 server. The automated monitoring mode, fresh VPS deployment and full Android end-to-end testing still require live validation. Not yet recommended for production-critical installations. Review and pin a trusted revision before running any installer as root. The gateway license is pending confirmation.
+
+[Server setup (EN)](docs/SERVER-STACK.md) · [Развёртывание сервера (RU)](docs/SERVER-STACK.ru.md) · [Push Gateway](push-gateway/README.md) · [Security](SECURITY.md)
+
+## Choose your setup
+
+| Scenario | Entry point |
+|---|---|
+| Install only the web panel on existing ejabberd | `install.sh` (see panel installation below) |
+| Add the panel and/or Push Gateway to existing ejabberd | `setup.sh --ejabberd existing` |
+| Add monitoring to an already running panel and Push Gateway | `setup.sh --push-status` |
+| Deploy a new ejabberd server with optional components | `setup.sh --ejabberd new` (clean host only) |
+| Install only the gateway manually | [Gateway installation guide](push-gateway/docs/INSTALL-EN.md) |
+
+Use the integration branch for evaluation. Review and pin a trusted commit before applying changes:
+
+```bash
+git clone --branch feature/modular-server-stack https://github.com/rockcutto/xmpp-admin.git
+cd xmpp-admin
+```
+
+### Interactive setup
+
+```bash
+sudo bash setup.sh --lang en
+# Russian wizard:
+sudo bash setup.sh --lang ru
+```
+
+The wizard previews the plan before asking for confirmation. Non-interactive commands are plan-only unless `--apply` is supplied.
+
+### Existing ejabberd — add components
+
+```bash
+bash setup.sh --ejabberd existing --domain example.org --admin --push --plan
+sudo bash setup.sh --ejabberd existing --domain example.org --admin --push --apply
+```
+
+Select `--admin`, `--push` or both. Existing ejabberd configuration, certificates and data are preserved; the administrator configures the API permissions and merges the necessary gateway settings separately. Existing components are not reinitialized. Follow the [server setup guide](docs/SERVER-STACK.md).
+
+### Existing panel and Push Gateway — attach monitoring
+
+```bash
+bash setup.sh --push-status --plan
+sudo bash setup.sh --push-status --apply
+```
+
+This standalone mode (option 3 in the wizard) requires a running native systemd installation of both components, their standard service identities and paths, a compatible Push database, working local panel health/readiness probes, system Python 3 (including Python 3.8) and Go 1.22+ already installed.
+
+It checks compatibility before deployment, tests and builds the panel, enables the status exporter and timer, and updates the panel binary with a backup and rollback on failed readiness checks. Repeating the operation with the same binary and loaded status group avoids an unnecessary panel restart. Existing custom exporter files are not overwritten. Only XMPP Admin may restart; with standard service units, ejabberd, the gateway, subscriptions, VAPID keys and existing panel configuration remain unchanged. The additive monitoring files, group and timer may remain after a panel rollback.
+
+After `PUSH STATUS UPDATE OK`, verify the **Health** and **Rooms** pages. No gateway reinstall or database migration is needed. See the [detailed prerequisites and limitations](docs/SERVER-STACK.md#attach-monitoring-to-existing-running-services).
+
+### New server
+
+A clean VPS/VM can use the pinned official ejabberd 26.09 package, with optional panel and Push Gateway. The default profile is loopback-only for local testing. Public deployment requires a trusted TLS certificate and inbound firewall protection during bootstrap.
+
+```bash
+bash setup.sh --ejabberd new --domain example.org --admin --push --plan
+```
+
+Do not use the new-server mode on a working ejabberd host. Follow the [new-host guide](docs/SERVER-STACK.md#new-host) before applying. DNS, nginx, certificate issuance/renewal, firewall configuration and TURN remain manual.
 
 ## What it does
 
@@ -25,14 +78,27 @@ The UI is product-neutral, has English and Russian locales, and uses a self-cont
 - Shows invites created by normal registered users in XMPP clients as well as invites created from the panel.
 - Lists registered accounts for the selected XMPP vhost.
 - Lists active sessions for the selected XMPP vhost.
-- Lists server-wide online MUC rooms reported by ejabberd.
+- Lists online MUC rooms for the configured MUC service (default: `conference.<XMPP_DOMAIN>`).
 - Shows operational health checks and counts without adding write privileges.
+- Optionally displays aggregate Push Gateway statistics: service state, enabled subscriptions, queue size and retained accepted/failed sends.
 - Reads the existing ejabberd configuration instead of duplicating server policy.
 - Understands `hosts`, `host_config`, `append_host_config` and `include_config_file` with `allow_only` / `disallow`.
 - Displays the effective `mod_invites` and `mod_register` settings for the selected vhost.
 - Detects a local `mod_http_api` listener.
 - Supports EN/RU and a system/manual day-night theme.
 - Contains no external frontend CDN dependencies.
+
+## Push monitoring
+
+The optional exporter runs under the existing gateway user and reads SQLite in read-only mode. It refreshes a bounded aggregate JSON snapshot at `/var/lib/librespan-push-status/status.json` once per minute via `librespan-push-status.timer`. The web panel reads only this snapshot through the separate `xmpp-stack-status` group. The monitoring setup does not grant the panel access to the subscription database, private keys or subscriber endpoints. Review any broader permissions from legacy installations separately.
+
+Health displays service status, enabled subscriptions, pending/sending queue entries and retained accepted/failed sends. Technical details include the component JID and public VAPID key. These are **not lifetime counters, unique user counts, or Android delivery receipts**. Stale or unreadable snapshots are reported as unavailable. The self-hosted gateway sends a generic encrypted wake-up, not chat content; embedded FCM still uses Google's delivery infrastructure. External UnifiedPush requires a supported distributor and a reviewed endpoint allowlist.
+
+```bash
+bash setup.sh --doctor
+```
+
+[Gateway installation (EN)](push-gateway/docs/INSTALL-EN.md) · [Установка Push (RU)](push-gateway/docs/INSTALL-RU.md)
 
 ## Security model
 
@@ -82,6 +148,8 @@ Recommended:
 - nginx or another HTTPS reverse proxy;
 - Go 1.22+ when building from source.
 
+For the modular installer, Ubuntu 24.04 LTS is recommended; a fresh gateway requires Python 3.12+. Monitoring an already installed gateway does not require installing Python packages or upgrading the system Python. See the [server setup guide](docs/SERVER-STACK.md) for mode-specific requirements.
+
 XMPP Admin intentionally does not depend on one exact ejabberd release number. Before deployment, verify that your installation provides the required commands:
 
 ```bash
@@ -99,15 +167,15 @@ The `muc_online_rooms` check is optional when you do not use the Rooms page.
 
 If `ejabberdctl` is not in `PATH`, use the control executable shipped with your ejabberd installation. Do not copy a version-specific binary path from another server.
 
-## Quick install on Ubuntu
+## Panel-only installation on Ubuntu
 
-From an SSH shell:
+From the reviewed repository checkout on an existing ejabberd host:
 
 ```bash
-git clone https://github.com/rockcutto/xmpp-admin.git
-cd xmpp-admin
 sudo bash install.sh
 ```
+
+The legacy installer is for the Go web panel only. It does not install a Push Gateway or its monitoring exporter. For an existing monitored stack, use the standalone monitoring/update mode above.
 
 The installer:
 
@@ -290,27 +358,20 @@ curl -i http://127.0.0.1:8090/xmpp-admin/readyz
 
 Expected: HTTP 200 with `{"ok":true}`.
 
-Also verify that the dedicated API account cannot call unrelated **write/destructive** commands. The following test reads the API credentials from the protected environment file and prints only the HTTP status:
+Review the dedicated API account's effective command allowlist. To test authorization, use a harmless read-only command outside the allowlist on a test host, for example `registered_vhosts` if that command exists in your ejabberd version and is not otherwise permitted:
 
 ```bash
-sudo bash -c '
-while IFS="=" read -r k v; do
-  case "$k" in
-    EJABBERD_API) API="$v" ;;
-    EJABBERD_API_USER) USER="$v" ;;
-    EJABBERD_API_PASSWORD) PASS="$v" ;;
-  esac
-done < /etc/xmpp-admin/xmpp-admin.env
-
+ejabberdctl help registered_vhosts
+# curl prompts for the dedicated API account password.
+# Substitute the configured API URL and account.
 curl -sS -o /dev/null -w "HTTP %{http_code}\n" \
-  --basic --user "$USER:$PASS" \
-  -H "Content-Type: application/json" \
-  -d "{}" \
-  "$API/stop"
-'
+  --user 'xmpp-admin@example.org' \
+  -H 'Content-Type: application/json' \
+  -d '{}' \
+  http://127.0.0.1:5281/api/registered_vhosts
 ```
 
-Expected: **HTTP 403**. If `stop` or another command outside the documented allowlist returns 200, stop and tighten the existing `api_permissions` before exposing XMPP Admin.
+A denied request (HTTP 403) is expected for a supported command outside the allowlist. A missing command does not prove that the allowlist works. Review unexpected success before exposing the panel. **Never test permissions by calling stop, delete or other destructive commands on a running server.**
 
 ## 2. Configure nginx
 
@@ -389,14 +450,26 @@ After the page opens successfully:
 6. open Users and confirm registered accounts load;
 7. open Sessions and confirm active resources are limited to the selected vhost;
 8. open Rooms and confirm online rooms load, or that the page clearly reports `muc_online_rooms` as unavailable;
-9. open Health and confirm the API/configuration checks are healthy;
+9. open Health and confirm the API/configuration checks are healthy; if Push monitoring is enabled, verify that a fresh snapshot and its counters are displayed;
 10. re-check that `/xmpp-admin/readyz` is not publicly reachable through nginx.
 
 XMPP Admin reads and writes the native `mod_invites` state; it does not maintain a second invitation database.
 
 ## Updating
 
-A source update is not enough by itself. XMPP Admin runs the installed binary at `/usr/local/bin/xmpp-admin`, so after every `git pull` you must rerun the installer to rebuild the binary and restart the systemd service:
+A source update is not enough by itself. XMPP Admin runs the installed binary at `/usr/local/bin/xmpp-admin`.
+
+For a native stack with a running compatible Push Gateway, use the monitored update path from a reviewed checkout:
+
+```bash
+git pull --ff-only
+bash setup.sh --push-status --plan
+sudo bash setup.sh --push-status --apply
+```
+
+This path checks readiness, preserves panel configuration and backs up the old binary. It does not upgrade the gateway or ejabberd.
+
+For panel-only installations, the legacy update path is:
 
 ```bash
 cd xmpp-admin
@@ -527,7 +600,12 @@ Individual commands:
 go test ./...
 go vet ./...
 bash -n install.sh
+bash -n setup.sh
+python3 -m unittest discover -s tests/stack -v  # PyYAML required
+(cd push-gateway && python3 scripts/release_manifest.py)
 ```
+
+The modular stack workflow additionally checks the gateway manifest, installs its dependencies (source distribution permitted only for `http-ece`), runs offline gateway tests and tests panel integration.
 
 CI also runs:
 
@@ -560,4 +638,6 @@ See [SECURITY.md](SECURITY.md). Please do not disclose security vulnerabilities 
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+The XMPP Admin panel is MIT-licensed. See [LICENSE](LICENSE).
+
+The bundled LibreSpan Push Gateway is a separate component with proposed GPL-3.0-only licensing pending maintainer confirmation. See [its license notes](push-gateway/README.md#license). Third-party dependencies retain their own licenses.
