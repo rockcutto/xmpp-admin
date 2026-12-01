@@ -216,8 +216,9 @@ func (c *EjabberdClient) ConnectedUsers(ctx context.Context) ([]string, error) {
 }
 
 func (c *EjabberdClient) MUCOnlineRooms(ctx context.Context, service string) ([]string, error) {
-	if strings.TrimSpace(service) == "" {
-		service = "global"
+	service = strings.TrimSpace(service)
+	if service == "" || strings.EqualFold(service, "global") {
+		return nil, fmt.Errorf("MUC service must be a concrete domain, not global")
 	}
 	var rooms []string
 	if err := c.call(ctx, "muc_online_rooms", map[string]string{"service": service}, &rooms); err != nil {

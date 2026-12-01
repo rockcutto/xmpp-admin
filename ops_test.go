@@ -59,7 +59,7 @@ func TestReadOnlyOperationsAPIWire(t *testing.T) {
 			if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
 				t.Fatal(err)
 			}
-			if input["service"] != "global" {
+			if input["service"] != "conference.example.org" {
 				t.Fatalf("muc_online_rooms service = %q", input["service"])
 			}
 			_, _ = w.Write([]byte(`["room@conference.example.org"]`))
@@ -90,7 +90,7 @@ func TestReadOnlyOperationsAPIWire(t *testing.T) {
 		t.Fatalf("unexpected sessions: %v", sessions)
 	}
 
-	rooms, err := client.MUCOnlineRooms(ctx, "")
+	rooms, err := client.MUCOnlineRooms(ctx, (Config{Domain: "example.org"}).mucService())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -100,6 +100,30 @@ func TestReadOnlyOperationsAPIWire(t *testing.T) {
 
 	if err := client.Status(ctx); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestConfiguredMUCService(t *testing.T) {
+	for _, tc := range []struct {
+		cfg  Config
+		want string
+	}{
+		{Config{Domain: "example.org"}, "conference.example.org"},
+		{Config{Domain: "example.org", MUCService: " rooms.example.org "}, "rooms.example.org"},
+	} {
+		if got := tc.cfg.mucService(); got != tc.want {
+			t.Errorf("mucService() = %q, want %q", got, tc.want)
+		}
+	}
+}
+
+func TestMUCOnlineRoomsRejectsGlobalAndEmpty(t *testing.T) {
+	// No HTTP client: invalid scopes must fail before any API request.
+	client := &EjabberdClient{}
+	for _, service := range []string{"", " ", "global", " GLOBAL "} {
+		if _, err := client.MUCOnlineRooms(context.Background(), service); err == nil {
+			t.Errorf("accepted invalid MUC service %q", service)
+		}
 	}
 }
 

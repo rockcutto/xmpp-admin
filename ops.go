@@ -147,7 +147,7 @@ func (a *App) adminRooms(w http.ResponseWriter, r *http.Request) {
 		Domain:      a.cfg.Domain,
 	}
 
-	rooms, err := a.ejabberd.MUCOnlineRooms(r.Context(), "global")
+	rooms, err := a.ejabberd.MUCOnlineRooms(r.Context(), a.cfg.mucService())
 	if err != nil {
 		data.APIErrorTitle, data.APIError = apiProblem(lang, "rooms", err)
 		a.renderOps(w, data)
@@ -279,7 +279,7 @@ func (a *App) adminHealth(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 
-	rooms, roomsErr := a.ejabberd.MUCOnlineRooms(r.Context(), "global")
+	rooms, roomsErr := a.ejabberd.MUCOnlineRooms(r.Context(), a.cfg.mucService())
 	if roomsErr != nil {
 		summary, technical := apiProblem(lang, "rooms", roomsErr)
 		data.Health = append(data.Health, HealthCheck{

@@ -137,6 +137,7 @@ if [ -t 0 ] && [ -n "${API_USER_VALUE}" ] && [ -z "${API_PASSWORD_VALUE}" ]; the
 fi
 
 XMPP_DOMAIN_VALUE="${XMPP_DOMAIN:-$(existing_value XMPP_DOMAIN)}"
+MUC_SERVICE_VALUE="${EJABBERD_MUC_SERVICE:-$(existing_value EJABBERD_MUC_SERVICE)}"
 API_URL_VALUE="${EJABBERD_API:-$(existing_value EJABBERD_API)}"
 BASE_PATH_VALUE="${ADMIN_BASE_PATH:-$(existing_value ADMIN_BASE_PATH)}"
 BASE_PATH_VALUE="${BASE_PATH_VALUE:-/xmpp-admin}"
@@ -149,6 +150,7 @@ umask 077
   printf 'ADMIN_PASSWORD=%s\n' "${ADMIN_PASSWORD_VALUE}"
   printf 'EJABBERD_CONFIG=%s\n' "${EJABBERD_CONFIG_PATH}"
   [ -n "${XMPP_DOMAIN_VALUE}" ] && printf 'XMPP_DOMAIN=%s\n' "${XMPP_DOMAIN_VALUE}"
+  [ -n "${MUC_SERVICE_VALUE}" ] && printf 'EJABBERD_MUC_SERVICE=%s\n' "${MUC_SERVICE_VALUE}"
   [ -n "${API_URL_VALUE}" ] && printf 'EJABBERD_API=%s\n' "${API_URL_VALUE}"
   [ -n "${API_USER_VALUE}" ] && printf 'EJABBERD_API_USER=%s\n' "${API_USER_VALUE}"
   [ -n "${API_PASSWORD_VALUE}" ] && printf 'EJABBERD_API_PASSWORD=%s\n' "${API_PASSWORD_VALUE}"

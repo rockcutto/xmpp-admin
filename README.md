@@ -418,6 +418,7 @@ After an update that changes forms or CSRF handling, reload the admin page befor
 | `ADMIN_PASSWORD` | required, minimum 12 characters | Basic Auth password |
 | `EJABBERD_CONFIG` | auto-detected | Path to the main ejabberd YAML config |
 | `XMPP_DOMAIN` | first configured host | Explicit vhost override |
+| `EJABBERD_MUC_SERVICE` | `conference.<XMPP_DOMAIN>` | Concrete MUC service for Rooms and Health |
 | `EJABBERD_API` | detected from config, else `http://127.0.0.1:5281/api` | ejabberd HTTP API |
 | `EJABBERD_API_USER` | empty | Dedicated API account |
 | `EJABBERD_API_PASSWORD` | empty | Dedicated API password |
@@ -455,7 +456,7 @@ The parser is intentionally a read-only, best-effort view of the documented YAML
 
 Preselected usernames receive only lightweight safety validation in XMPP Admin. Final XMPP node/JID normalization and acceptance are performed by ejabberd.
 
-For multi-vhost deployments, set `XMPP_DOMAIN` when the first entry in `hosts` is not the host you want to manage.
+For multi-vhost deployments, set `XMPP_DOMAIN` when the first entry in `hosts` is not the host you want to manage. Rooms and Health query only one concrete MUC service, defaulting to `conference.<XMPP_DOMAIN>`. Set `EJABBERD_MUC_SERVICE` explicitly for a custom service name. The panel does not query `global`, which can fail in ejabberd 26.09 with a `global_scope` exception.
 
 ## Locales and theme
 

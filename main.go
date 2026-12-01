@@ -29,6 +29,7 @@ type Config struct {
 	ListenAddr         string
 	BasePath           string
 	Domain             string
+	MUCService         string
 	AdminUser          string
 	AdminPassword      string
 	EjabberdAPI        string
@@ -161,6 +162,7 @@ func loadConfig() Config {
 		ListenAddr:         env("ADMIN_LISTEN", "127.0.0.1:8090"),
 		BasePath:           normalizeBasePath(env("ADMIN_BASE_PATH", "")),
 		Domain:             domain,
+		MUCService:         strings.TrimSpace(os.Getenv("EJABBERD_MUC_SERVICE")),
 		AdminUser:          env("ADMIN_USER", "admin"),
 		AdminPassword:      os.Getenv("ADMIN_PASSWORD"),
 		EjabberdAPI:        apiURL,
@@ -169,6 +171,14 @@ func loadConfig() Config {
 		EjabberdConfigPath: configPath,
 		Server:             snapshot,
 	}
+}
+
+// mucService scopes room queries to one concrete service on the selected vhost.
+func (cfg Config) mucService() string {
+	if service := strings.TrimSpace(cfg.MUCService); service != "" {
+		return service
+	}
+	return "conference." + cfg.Domain
 }
 
 func env(k, fallback string) string {
