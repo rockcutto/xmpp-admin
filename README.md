@@ -1,5 +1,11 @@
 # XMPP Admin
 
+> **Modular server stack — integration candidate.** Use the new setup wizard to install XMPP Admin, LibreSpan Push Gateway RC.2, or a fresh pinned ejabberd 26.09 on a clean host. Existing ejabberd is never rewritten by this mode.
+>
+> `sudo bash setup.sh --lang ru` (Russian wizard) or `sudo bash setup.sh` (English). Preview without root: `bash setup.sh --ejabberd existing --domain example.org --admin --push --plan`.
+>
+> [Server setup (EN)](docs/SERVER-STACK.md) · [Развёртывание сервера (RU)](docs/SERVER-STACK.ru.md) · [Push Gateway](push-gateway/README.md). The legacy `install.sh` remains the panel-only installer. Live validation on a clean VPS and gateway license confirmation are required before a stable release.
+
 A small, neutral, self-hosted administration panel for **ejabberd**.
 
 The current pre-release provides native invitation management plus read-only operational views for registered users, active sessions, online MUC rooms and infrastructure health. XMPP Admin does not create a second invitation database: ejabberd remains the authority for invite tokens, validity, limits, reserved usernames, registration and inviter/invitee state.

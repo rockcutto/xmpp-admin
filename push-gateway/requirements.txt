@@ -1,0 +1,7 @@
+# Direct runtime dependencies. Top-level versions used in the original pilot.
+# Transitive dependencies are not hash-locked; review pip freeze/pip audit before release.
+slixmpp==1.17.0
+pywebpush==2.5.0
+# Also imported directly by the gateway; resolved with pywebpush requirements.
+aiohttp>=3.9,<4
+cryptography>=47

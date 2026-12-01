@@ -299,6 +299,10 @@ func (a *App) adminHealth(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 
+	if pushHealth, available := readPushHealth(pushStatusPath, time.Now(), lang); available {
+		data.Health = append(data.Health, pushHealth)
+	}
+
 	sort.SliceStable(data.Health, func(i, j int) bool {
 		return healthStateRank(data.Health[i].State) < healthStateRank(data.Health[j].State)
 	})

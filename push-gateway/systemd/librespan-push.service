@@ -1,0 +1,31 @@
+[Unit]
+Description=LibreSpan XMPP Push Gateway
+After=network-online.target ejabberd.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=librespan-push
+Group=librespan-push
+WorkingDirectory=/opt/librespan-push
+Environment=PYTHONDONTWRITEBYTECODE=1
+EnvironmentFile=/etc/librespan-push.env
+ExecStart=/opt/librespan-push/.venv/bin/python /opt/librespan-push/push_run.py --serve
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+CapabilityBoundingSet=
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/librespan-push
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+TimeoutStopSec=40
+
+[Install]
+WantedBy=multi-user.target

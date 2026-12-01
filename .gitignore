@@ -4,3 +4,15 @@ coverage.out
 *.log
 *.tmp
 dist/
+
+# Server stack runtime artifacts
+__pycache__/
+*.py[cod]
+.venv/
+*.db
+*.db-*
+*.sqlite*
+*.pem
+*.key
+*.env
+!*.env.example

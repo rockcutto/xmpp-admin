@@ -1,0 +1,12 @@
+[Unit]
+Description=Refresh aggregate LibreSpan Push status every minute
+
+[Timer]
+OnBootSec=30s
+OnUnitActiveSec=60s
+AccuracySec=5s
+Persistent=false
+Unit=librespan-push-status.service
+
+[Install]
+WantedBy=timers.target

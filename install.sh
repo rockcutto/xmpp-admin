@@ -17,9 +17,11 @@ fi
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "$0")" >/dev/null 2>&1 && pwd)"
 ADMIN_DIR="${SCRIPT_DIR}"
+INSTALL_TMP="$(mktemp -d /tmp/xmpp-admin-install.XXXXXXXX)"
+trap 'rm -rf -- "$INSTALL_TMP"' EXIT
 
 if [ ! -f "${ADMIN_DIR}/go.mod" ]; then
-  die "admin/go.mod not found"
+  die "go.mod not found"
 fi
 
 if [ -r /etc/os-release ]; then
@@ -58,16 +60,21 @@ fi
   log "running go vet"
   GOFLAGS="-mod=readonly" go vet ./...
   log "building binary"
-  CGO_ENABLED=0 GOFLAGS="-mod=readonly" go build -buildvcs=false -trimpath -ldflags="-s -w" -o /tmp/xmpp-admin .
+  CGO_ENABLED=0 GOFLAGS="-mod=readonly" go build -buildvcs=false -trimpath -ldflags="-s -w" -o "${INSTALL_TMP}/xmpp-admin" .
 )
-install -o root -g root -m 0755 /tmp/xmpp-admin "${INSTALL_BIN}"
-rm -f /tmp/xmpp-admin
+install -o root -g root -m 0755 "${INSTALL_TMP}/xmpp-admin" "${INSTALL_BIN}"
+rm -f "${INSTALL_TMP}/xmpp-admin"
 
 if ! id xmpp-admin >/dev/null 2>&1; then
   log "creating system user xmpp-admin"
   useradd --system --create-home --home-dir /var/lib/xmpp-admin --shell /usr/sbin/nologin xmpp-admin
 fi
-if getent group ejabberd >/dev/null 2>&1; then
+if [ "${XMPP_ADMIN_SKIP_EJABBERD_GROUP:-0}" = 1 ] || [ -e /etc/librespan-push.env ] || [ -d /opt/librespan-push ]; then
+  log "not adding xmpp-admin to the ejabberd group; supply a reviewed public config view or explicit domain/API"
+  if id -nG xmpp-admin | tr ' ' '\n' | grep -qx ejabberd; then
+    log "WARNING: review pre-existing ejabberd group access before storing component/TLS secrets"
+  fi
+elif getent group ejabberd >/dev/null 2>&1; then
   usermod -a -G ejabberd xmpp-admin
 fi
 
@@ -260,27 +267,27 @@ else
   log "nginx not detected; admin remains available only on ${DEFAULT_LISTEN}"
 fi
 
-HTTP_CODE="$(curl -sS -o /tmp/xmpp-admin-health.json -w '%{http_code}' "http://127.0.0.1:8090${BASE_PATH_VALUE}/healthz" || true)"
+HTTP_CODE="$(curl -sS -o "${INSTALL_TMP}/health.json" -w '%{http_code}' "http://127.0.0.1:8090${BASE_PATH_VALUE}/healthz" || true)"
 log "liveness HTTP ${HTTP_CODE}"
-if [ -s /tmp/xmpp-admin-health.json ]; then
-  cat /tmp/xmpp-admin-health.json
+if [ -s "${INSTALL_TMP}/health.json" ]; then
+  cat "${INSTALL_TMP}/health.json"
   printf '\n'
 fi
-rm -f /tmp/xmpp-admin-health.json
+rm -f "${INSTALL_TMP}/health.json"
 if [ "${HTTP_CODE}" != "200" ]; then
   die "xmpp-admin liveness check failed"
 fi
 
-READY_CODE="$(curl -sS -o /tmp/xmpp-admin-ready.json -w '%{http_code}' "http://127.0.0.1:8090${BASE_PATH_VALUE}/readyz" || true)"
+READY_CODE="$(curl -sS -o "${INSTALL_TMP}/ready.json" -w '%{http_code}' "http://127.0.0.1:8090${BASE_PATH_VALUE}/readyz" || true)"
 log "ejabberd readiness HTTP ${READY_CODE}"
 if [ "${READY_CODE}" != "200" ]; then
   log "warning: XMPP Admin is running, but ejabberd invite integration is not ready yet"
 fi
-if [ -s /tmp/xmpp-admin-ready.json ]; then
-  cat /tmp/xmpp-admin-ready.json
+if [ -s "${INSTALL_TMP}/ready.json" ]; then
+  cat "${INSTALL_TMP}/ready.json"
   printf '\n'
 fi
-rm -f /tmp/xmpp-admin-ready.json
+rm -f "${INSTALL_TMP}/ready.json"
 
 log "browser login uses ADMIN_USER/ADMIN_PASSWORD; EJABBERD_API_* are backend-only credentials"
 

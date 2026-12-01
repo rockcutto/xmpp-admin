@@ -1,0 +1,20 @@
+# EXAMPLE FRAGMENT ONLY. Merge into existing configuration; do not overwrite it.
+# Use the same JID and secret as in /etc/librespan-push.env.
+listen:
+  - port: 5347
+    ip: "127.0.0.1"
+    module: ejabberd_service
+    check_from: true
+    hosts:
+      "push.example.org":
+        password: "REPLACE_WITH_RANDOM_HEX_SECRET"
+modules:
+  mod_push:
+    include_sender: false
+    include_body: false
+    notify_on: all
+  mod_push_keepalive:
+    wake_on_start: false
+    wake_on_timeout: true
+  mod_stream_mgmt:
+    resend_on_timeout: if_offline

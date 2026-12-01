@@ -1,0 +1,40 @@
+name: Verify gateway source and installation
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  fresh-install:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify manifest and release version
+        shell: bash
+        run: |
+          python scripts/release_manifest.py
+          sha256sum --strict -c SHA256SUMS
+          sh -n install.sh
+          sh -n scripts/test.sh
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            test "$GITHUB_REF_NAME" = "v$(cat VERSION)"
+          fi
+      - name: Install from checked-out source on disposable runner
+        shell: bash
+        run: |
+          sudo env PYTHON="$(command -v python)" sh install.sh example.org
+          sudo systemd-analyze verify /etc/systemd/system/librespan-push.service
+          sudo test -f /var/lib/librespan-push/push.db
+          sudo test "$(cat VERSION)" = "$(cat /opt/librespan-push/VERSION)"
+          ! systemctl is-active --quiet librespan-push.service
+          sudo sh -c 'sha256sum /etc/librespan-push.env /var/lib/librespan-push/push.db /var/lib/librespan-push/vapid_private.pem /var/lib/librespan-push/vapid_public.key > /root/gateway-state.before'
+          if sudo env PYTHON="$(command -v python)" sh install.sh example.org; then
+            echo 'Existing install was not refused' >&2; exit 1
+          fi
+          sudo sh -c 'sha256sum -c /root/gateway-state.before' >/dev/null
+          sudo /opt/librespan-push/.venv/bin/python -m pip freeze
+          sudo /opt/librespan-push/.venv/bin/python -m pip check

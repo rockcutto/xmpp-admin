@@ -1,0 +1,29 @@
+[Unit]
+Description=Aggregate LibreSpan Push health snapshot for XMPP Admin
+After=librespan-push.service
+ConditionPathExists=/var/lib/librespan-push/push.db
+
+[Service]
+Type=oneshot
+User=librespan-push
+Group=xmpp-stack-status
+SupplementaryGroups=librespan-push
+ExecStart=/usr/bin/python3 /usr/local/lib/xmpp-stack/push_status.py
+StateDirectory=librespan-push-status
+StateDirectoryMode=0750
+UMask=0027
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+PrivateNetwork=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+ReadOnlyPaths=/etc/librespan-push.env
+ReadWritePaths=/var/lib/librespan-push
+RestrictAddressFamilies=AF_UNIX
+CapabilityBoundingSet=
+AmbientCapabilities=
+TimeoutStartSec=15

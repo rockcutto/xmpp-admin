@@ -61,3 +61,7 @@ The installer targets Ubuntu/Debian with systemd. Container deployment is suppor
 XMPP Admin does not store user passwords or maintain its own invite database.
 
 Administrative credentials are read from the service environment. Native invite tokens and operational account/session/room data are read from ejabberd only for authenticated administrative pages, and those pages are returned with `Cache-Control: no-store`.
+
+## Modular server setup
+
+`setup.sh` is an explicit root-only deployment tool, not a web endpoint. Existing ejabberd is never rewritten by it. The new-host path is a deployment candidate: require a clean host, block inbound access during vendor package setup, and validate TLS, DNS, configuration and API scope before exposure. Read the [stack guide](docs/SERVER-STACK.md). When both panel and gateway are selected, the panel receives only the `xmpp-stack-status` group for gateway status; a gateway-UID helper exports a bounded aggregate file. Never give the panel access to gateway databases, subscription endpoints, private VAPID keys or ejabberd TLS/component secrets. Review existing broad group memberships manually. The initial nonsecret configuration view is a snapshot, not live server policy. See [gateway security](push-gateway/SECURITY.md). The root MIT license covers XMPP Admin and orchestration; the gateway license proposal is retained separately and requires owner confirmation before stable publication.

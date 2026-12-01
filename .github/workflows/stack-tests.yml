@@ -1,0 +1,37 @@
+name: Modular stack tests
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  stack:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Installer and status tests (no host changes)
+        run: |
+          python -m pip install 'PyYAML>=6,<7'
+          sh -n setup.sh
+          python -m unittest discover -s tests/stack -v
+          bash setup.sh --ejabberd new --domain example.org --admin --push --plan
+          bash setup.sh --ejabberd existing --domain example.org --push --plan
+      - name: Verify exact gateway release and run offline suite
+        run: |
+          cd push-gateway
+          python scripts/release_manifest.py
+          sha256sum --strict -c SHA256SUMS
+          python -m pip install --only-binary=:all: -r requirements.txt
+          python -m pip check
+          PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:tests python -m unittest discover -s tests -v
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Panel integration and tests
+        run: |
+          go test ./...
+          go vet ./...
