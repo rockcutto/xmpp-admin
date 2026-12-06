@@ -28,7 +28,7 @@ jobs:
           python -m pip install --only-binary=:all: -r requirements.txt
           python -m pip check
           PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:tests python -m unittest discover -s tests -v
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
       - name: Panel integration and tests
