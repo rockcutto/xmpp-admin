@@ -6,7 +6,7 @@ RUN go mod download
 COPY . .
 RUN CGO_ENABLED=0 GOFLAGS="-mod=readonly" go test ./...     && CGO_ENABLED=0 GOFLAGS="-mod=readonly" go build -buildvcs=false -trimpath -ldflags="-s -w" -o /out/xmpp-admin .
 
-FROM alpine:3.24
+FROM alpine:3.25
 
 RUN apk add --no-cache ca-certificates tzdata     && adduser -D -H -u 10001 xmpp-admin
 
